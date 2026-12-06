@@ -3,7 +3,7 @@
 Notes from setting up a fresh SD card for my R36S handheld from a Mac, December 2026.
 Written so I (or anyone with the same clone) can redo it without the research.
 
-> **Status:** firmware flashed and booting; first-boot setup in progress. This page gets updated as the setup finishes.
+> **Status:** working. dArkOS4Clone boots to EmulationStation, `EASYROMS` was expanded to 51.8 GB, and games are copied over.
 
 ## TL;DR
 
@@ -95,7 +95,21 @@ Backing up a card works the same way: `/usr/libexec/authopen /dev/rdiskN > backu
 - Card in the OS slot, power on. ArkOS4Clone's wiki says **connect the charger**, and genuine units need the battery above 3.3 V.
 - Hold the power button for a few seconds.
 - The first anime-girl logo is U-Boot. After it, the first-boot script expands partition 3 to fill the card, formats it as exFAT `EASYROMS`, unpacks `roms.tar` and reboots. Its log goes to `BOOT/boot.log`.
-- On a slow card the splash can sit for a long time. To see what it's doing, edit the `bootargs` line in `BOOT/boot.ini`: replace `quiet splash plymouth.ignore-serial-consoles` with `loglevel=7 ignore_loglevel plymouth.enable=0 console=tty0`. Revert it afterwards.
+- On a slow card the splash can sit for a long time. To see what it's doing, edit the `bootargs` line in `BOOT/boot.ini`: replace `quiet splash plymouth.ignore-serial-consoles` with `loglevel=7 ignore_loglevel plymouth.enable=0 console=tty0`.
+
+### What actually happened on mine
+
+1. **The first attempt hung on the splash for more than 10 minutes.** Afterwards there was no `BOOT/boot.log`, the partitions were unchanged, and the ext4 root was byte-identical to the image. So the first-boot script never ran, and the kernel never mounted root read-write.
+2. **I rebooted with verbose boot and the splash program off (`plymouth.enable=0`), and it went straight through:** partition 3 expanded and was formatted exFAT, it rebooted, `roms.tar` unpacked, then `clone.sh` applied the device quirks. The whole thing took about 2 minutes.
+3. From the log: `clone.sh` detects this DTB as `device=r36s`. It applies the dual-stick PPSSPP controls (`JOYSTICK_COUNT=2`), the `happy5` hotkey layout (`hotkey_btn=16`, the FN key), the R36S RetroArch configs and no screen rotation.
+4. The final `bootargs` keep the splash program off but restore quiet mode:
+
+```
+... console=/dev/ttyFIQ0 quiet plymouth.enable=0 plymouth.ignore-serial-consoles consoleblank=0 max_cpufreq=1296 boot_cpufreq=1248 max_gpufreq=520 max_ddrfreq=666
+```
+
+5. **The clock was wrong after boot.** The log was stamped about 9 hours off, because there's no Wi-Fi for NTP. Set the time on the device, since some games (for example Pokémon's day/night cycle and berries) use the real-time clock.
+6. After the first boot, the first 5 lines on the EmulationStation menu are only the bundled samples (American Laser Games, Wolfenstein, PyMO, …). That's normal: systems only appear once they have games in them.
 
 ## 6. ROMs, BIOS, apps
 
@@ -106,7 +120,7 @@ Copy games **after** the first boot, because it re-creates `EASYROMS`.
 - BIOS goes in `bios/`. PS1, GBA and NDS all run without real BIOS files (HLE), but real BIOS improves compatibility.
 - Stock-card folders with no system in this firmware: `gbah`, `gbch`, `gbh`, `nesh`, `snesh`, `genh`, `gamegearh` (hack folders), `BGM` (old theme music), `tools` (old OS).
 - **PortMaster**: no longer bundled up to date. Grab `Install.Full.PortMaster.sh` (the offline version, about 660 MB) from [PortMaster-GUI releases](https://github.com/PortsMaster/PortMaster-GUI/releases), drop it in `ports/`, and run it from the Ports menu. The R36S has no Wi-Fi without a USB dongle, hence the offline installer.
-- On macOS, delete `._*` files after copying to exFAT.
+- On macOS, delete `._*` files after copying to exFAT. `scripts/copy-roms-macos.sh` does the copy and cleanup, and never overwrites the firmware's own config files.
 
 ## Performance expectations (RK3326)
 
@@ -123,8 +137,8 @@ Things a generic "flash ArkOS" guide gets wrong for this unit:
 3. **The stock panel node is unusual.** `compatible = "elida,kd35t133", "simple-panel-dsi"` with a minimal init sequence (sleep-out and display-on only), plus red and blue LED GPIOs on the panel node. Matching on the panel-init-sequence alone points at "sauce panel2", which agrees with the MD5 result.
 4. **No Windows was needed.** The `dtb_selector` steps were reproduced by hand on the Mac, inside the image, before flashing (step 3).
 5. **macOS raw-disk access** needs `authopen` (step 4). `sudo dd` is blocked by TCC.
-6. **First boot: charger on.** dArkOSRE's guide says *charger off*; ArkOS4Clone's says *charger on*. Follow the guide for the firmware you're actually using.
-7. **This 64 GB card writes slowly (~5 MB/s)**, so flashing and the first-boot expansion take much longer than the "2–3 minutes" in guides.
+6. **First boot: charger on, splash program off.** dArkOSRE's guide says *charger off*, but ArkOS4Clone's says *charger on*, so follow the guide for the firmware you're actually using. On mine the first boot hung behind the splash, and booting with `plymouth.enable=0` fixed it (see "What actually happened on mine" in step 5).
+7. **This 64 GB card writes slowly (~5 MB/s)**, so flashing the 12.4 GB image took about 40 minutes. The first-boot expansion itself took only about 2 minutes, once it actually ran.
 8. **Stock-card damage:** `megadrive/` and `gamegear/` were unreadable through macOS's NTFS driver. Reading the NTFS partition from a full image with `7zz` showed they contained only gamelists, art and empty saves.
 
 ## Resources used
