@@ -3,7 +3,7 @@
 Notes from setting up a fresh SD card for my R36S handheld from a Mac, December 2026.
 Written so I (or anyone with the same clone) can redo it without the research.
 
-> **Status:** working. dArkOS4Clone boots to EmulationStation, `EASYROMS` was expanded to 51.8 GB, and games are copied over.
+> **Status:** working. dArkOS4Clone boots to EmulationStation, `EASYROMS` was expanded to 51.8 GB, and about 8 GB of games is copied over (verified). PortMaster offline installer added to `ports/`.
 
 ## TL;DR
 
